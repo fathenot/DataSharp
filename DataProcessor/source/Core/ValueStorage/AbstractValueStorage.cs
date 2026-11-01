@@ -6,8 +6,25 @@ namespace DataProcessor.source.Core.ValueStorage
     /// Provides an abstract representation of a columnar value storage unit,
     /// supporting typed access, null tracking, and native interop.
     /// </summary>
-    internal abstract class AbstractValueStorage : IEnumerable<object?>
+    internal abstract class AbstractValueStorage : IEnumerable<object?>, IDisposable
     {
+        /// <summary>
+        /// Releases resources held by the storage, such as a pinned native buffer.
+        /// </summary>
+        /// <remarks>Calling this is optional: pinned buffers are also released by their finalizer once the
+        /// storage becomes unreachable. Disposing early simply unpins the buffer sooner.</remarks>
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        /// <summary>
+        /// Releases resources held by the storage. Override in storages that own unmanaged or pinned resources.
+        /// </summary>
+        /// <param name="disposing"><see langword="true"/> when called from <see cref="Dispose()"/>.</param>
+        protected virtual void Dispose(bool disposing) { }
+
         /// <summary>
         /// Gets the data type of the stored elements.
         /// </summary>

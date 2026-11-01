@@ -7,8 +7,7 @@ namespace DataProcessor.source.Core.ValueStorage
     {
         private readonly int[] _intValues;
         private readonly NullBitMap _nullBitMap;
-        private readonly GCHandle _handle;
-        private bool disposed = false;
+        private readonly PinnedBuffer _handle;
 
         /// <summary>
         /// Validates whether the specified index is within the bounds of the internal collection.
@@ -44,7 +43,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 _nullBitMap.SetNull(i, !values[i].HasValue);
             }
 
-            _handle = GCHandle.Alloc(_intValues, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_intValues);
         }
 
         /// <summary>
@@ -73,7 +72,7 @@ namespace DataProcessor.source.Core.ValueStorage
             {
                 _nullBitMap.SetNull(i, false);
             }
-            _handle = GCHandle.Alloc(_intValues, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_intValues);
         }
 
         /// <summary>
@@ -150,7 +149,7 @@ namespace DataProcessor.source.Core.ValueStorage
             throw new ArgumentException("Value must be a numeric type or null.");
         }
 
-        internal override nint GetNativeBufferPointer() => _handle.AddrOfPinnedObject();
+        internal override nint GetNativeBufferPointer() => _handle.Address;
 
         public override IEnumerator<object?> GetEnumerator()
         {
@@ -159,29 +158,11 @@ namespace DataProcessor.source.Core.ValueStorage
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        // this part used to use IDisposable, but now we use the Dispose pattern
-
-        public void Dispose()
+        protected override void Dispose(bool disposing)
         {
-            if (_handle.IsAllocated)
-                _handle.Free();
-        }
-
-        protected virtual void Dispose(bool disposing)
-        {
-            if (!disposed)
-            {
-                if (_handle.IsAllocated)
-                {
-                    _handle.Free();
-                }
-
-                disposed = true;
-            }
-        }
-        ~Int32ValuesStorage()
-        {
-            Dispose(false);
+            // PinnedBuffer has its own finalizer, so it only needs releasing on explicit dispose.
+            if (disposing)
+                _handle.Dispose();
         }
 
         /// <summary>

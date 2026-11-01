@@ -6,11 +6,11 @@ namespace DataProcessor.source.Core.ValueStorage
     /// <summary>
     /// Provides storage for nullable <see cref="DateTime"/> values using internal tick representation for native interop.
     /// </summary>
-    internal sealed class DateTimeStorage : AbstractValueStorage, IEnumerable<object?>, IDisposable
+    internal sealed class DateTimeStorage : AbstractValueStorage, IEnumerable<object?>
     {
         private readonly long[] _ticks;
         private readonly NullBitMap _nullMap;
-        private readonly GCHandle _handle;
+        private readonly PinnedBuffer _handle;
         private bool _disposed;
         private readonly List<DateTimeKind> _kinds;
 
@@ -35,7 +35,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 }
             }
 
-            _handle = GCHandle.Alloc(_ticks, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_ticks);
         }
 
         internal DateTimeStorage(DateTime[] dateTimes)
@@ -47,7 +47,7 @@ namespace DataProcessor.source.Core.ValueStorage
             {
                 _nullMap.SetNull(i, false);
             }
-            _handle = GCHandle.Alloc(_ticks, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_ticks);
         }
 
         internal DateTimeStorage(long[] ticks, List<DateTimeKind> kinds, bool copy = true)
@@ -67,7 +67,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 _kinds = kinds;
             }
             _nullMap = new NullBitMap(ticks.Length);
-            _handle = GCHandle.Alloc(_ticks, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_ticks);
         }
 
         internal override int Count => _ticks.Length;
@@ -171,7 +171,7 @@ namespace DataProcessor.source.Core.ValueStorage
         internal override nint GetNativeBufferPointer()
         {
             EnsureNotDisposed();
-            return _handle.AddrOfPinnedObject();
+            return _handle.Address;
         }
 
         public override IEnumerator<object?> GetEnumerator()
@@ -194,21 +194,12 @@ namespace DataProcessor.source.Core.ValueStorage
                 throw new ObjectDisposedException(nameof(DateTimeStorage));
         }
 
-        public void Dispose()
+        protected override void Dispose(bool disposing)
         {
-            if (!_disposed)
-            {
-                if (_handle.IsAllocated)
-                    _handle.Free();
-
-                _disposed = true;
-                GC.SuppressFinalize(this);
-            }
-        }
-
-        ~DateTimeStorage()
-        {
-            Dispose();
+            // PinnedBuffer has its own finalizer, so it only needs releasing on explicit dispose.
+            if (disposing)
+                _handle.Dispose();
+            _disposed = true;
         }
 
         private sealed class Enumerator : IEnumerator<object?>

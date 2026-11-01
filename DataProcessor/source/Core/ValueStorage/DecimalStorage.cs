@@ -7,7 +7,7 @@ namespace DataProcessor.source.Core.ValueStorage
     {
         private readonly decimal[] values;
         private readonly NullBitMap nullBitMap;
-        private readonly GCHandle handle;
+        private readonly PinnedBuffer handle;
 
         private void ValidateIndex(int index)
         {
@@ -21,7 +21,7 @@ namespace DataProcessor.source.Core.ValueStorage
         {
             values = new decimal[decimals.Length];
             nullBitMap = new NullBitMap(decimals.Length);
-            handle = GCHandle.Alloc(values, GCHandleType.Pinned);
+            handle = new PinnedBuffer(values);
             for (int i = 0; i < decimals.Length; i++)
             {
                 if (decimals[i] == null)
@@ -53,7 +53,7 @@ namespace DataProcessor.source.Core.ValueStorage
             {
                 nullBitMap.SetNull(i, false);
             }
-            handle = GCHandle.Alloc(values, GCHandleType.Pinned);
+            handle = new PinnedBuffer(values);
         }
 
         internal override int Count => values.Length;
@@ -100,7 +100,14 @@ namespace DataProcessor.source.Core.ValueStorage
 
         internal override nint GetNativeBufferPointer()
         {
-            return handle.AddrOfPinnedObject();
+            return handle.Address;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // PinnedBuffer has its own finalizer, so it only needs releasing on explicit dispose.
+            if (disposing)
+                handle.Dispose();
         }
 
         internal override object? GetValue(int index)

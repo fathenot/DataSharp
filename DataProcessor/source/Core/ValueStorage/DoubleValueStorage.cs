@@ -10,7 +10,7 @@ namespace DataProcessor.source.Core.ValueStorage
     {
         private readonly double[] values;
         private readonly NullBitMap nullBitMap;
-        private readonly GCHandle handle;
+        private readonly PinnedBuffer handle;
 
         private void ValidateIndex(int index)
         {
@@ -37,7 +37,7 @@ namespace DataProcessor.source.Core.ValueStorage
                     nullBitMap.SetNull(i, false);
                 }
             }
-            handle = GCHandle.Alloc(values, GCHandleType.Pinned);
+            handle = new PinnedBuffer(values);
         }
 
         internal DoubleValueStorage(double[] array, bool copy = true)
@@ -56,7 +56,7 @@ namespace DataProcessor.source.Core.ValueStorage
             {
                 nullBitMap.SetNull(i, false);
             }
-            handle = GCHandle.Alloc(values, GCHandleType.Pinned);
+            handle = new PinnedBuffer(values);
         }
 
         internal override Type ElementType => typeof(double);
@@ -88,7 +88,14 @@ namespace DataProcessor.source.Core.ValueStorage
 
         internal override nint GetNativeBufferPointer()
         {
-            return handle.AddrOfPinnedObject();
+            return handle.Address;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // PinnedBuffer has its own finalizer, so it only needs releasing on explicit dispose.
+            if (disposing)
+                handle.Dispose();
         }
 
         internal override object? GetValue(int index)
