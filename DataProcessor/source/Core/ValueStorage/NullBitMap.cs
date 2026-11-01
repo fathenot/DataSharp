@@ -1,3 +1,5 @@
+using System;
+
 namespace DataProcessor.source.Core.ValueStorage
 {
     /// <summary>
@@ -24,6 +26,22 @@ namespace DataProcessor.source.Core.ValueStorage
                 chunks[i] = 0;  // Ensure all bits are initially cleared (not null)
             }
 
+        }
+
+        internal NullBitMap(int length, IEnumerable<int> nullPositions)
+        {
+            if (length < 0)
+                throw new ArgumentOutOfRangeException(nameof(length));
+
+            chunks = new uint[(length + 31) >> 5];
+
+            foreach (var position in nullPositions)
+            {
+                if ((uint)position >= (uint)length)
+                    throw new ArgumentOutOfRangeException(nameof(nullPositions));
+
+                chunks[position >> 5] |= 1U << (position & 31);
+            }
         }
 
         /// <summary>
