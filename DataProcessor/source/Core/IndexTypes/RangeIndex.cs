@@ -18,20 +18,17 @@ namespace DataProcessor.source.Core.IndexTypes
         }
 
         /// <summary>
-        /// Gets the number of elements in the sequence represented by this instance.
+        /// Number of values from start to stop, both inclusive. Empty when stop lies before start
+        /// in the direction of step, for example (0, -1) with a positive step.
         /// </summary>
         public override int Count
         {
             get
             {
-                if(_step > 0)
-                {
-                    return Math.Abs(_stop - _start) / _step + 1; // Calculate count for positive step
-                }
-                else
-                {
-                    return Math.Abs(_start - _stop) / Math.Abs(_step) + 1; // Calculate count for negative step
-                }
+                if (_step > 0)
+                    return _stop < _start ? 0 : (_stop - _start) / _step + 1;
+
+                return _stop > _start ? 0 : (_start - _stop) / -_step + 1;
             }
         }
         public override IReadOnlyList<object> IndexList
@@ -147,12 +144,8 @@ namespace DataProcessor.source.Core.IndexTypes
         /// <returns>An <see cref="IEnumerable{Object}"/> containing the distinct indices as integers.</returns>
         public override IEnumerable<object> DistinctIndices()
         {
-            List<object> tmp = new List<object>();
-            for (int i = _start; i != _stop; i += _step)
-            {
-                tmp.Add(Convert.ToInt32(i));
-            }
-            return tmp;
+            // Values of a range are already unique.
+            return IndexList;
         }
 
         public override IEnumerator<object> GetEnumerator()
