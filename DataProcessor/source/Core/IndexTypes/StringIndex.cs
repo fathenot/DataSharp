@@ -63,6 +63,8 @@ namespace DataProcessor.source.Core.IndexTypes
             }
         }
 
+        public override Type IndexType => typeof(string);
+
         /// <summary>
         /// Gets the number of elements in the collection.
         /// </summary>

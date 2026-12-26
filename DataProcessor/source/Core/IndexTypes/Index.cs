@@ -110,6 +110,8 @@ namespace DataProcessor.source.Core.IndexTypes
         }
 
         public abstract DataIndex Clone();
+
+        public abstract Type IndexType { get; }
     }
 }
 

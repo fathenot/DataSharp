@@ -160,6 +160,17 @@ namespace DataProcessor.source.API.NonGenericsSeries
             this.index = index;
             this.dataType = storage.ElementType;
         }
+
+        /// <summary>
+        /// Wraps already-built storage while keeping the logical data type and name,
+        /// which the physical storage type alone does not describe (for example nullability).
+        /// </summary>
+        internal Series(AbstractValueStorage storage, DataIndex index, Type dataType, string? name)
+            : this(storage, index)
+        {
+            this.dataType = dataType;
+            this.seriesName = name;
+        }
     }
 }
 

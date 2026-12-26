@@ -34,6 +34,8 @@ namespace DataProcessor.source.Core.IndexTypes
             }
         }
 
+        public override Type IndexType => typeof(double);
+
         public override int Count => indexList.Count;
 
         public override IReadOnlyList<object> IndexList => indexList.Cast<object>().ToList().AsReadOnly();

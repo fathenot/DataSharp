@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace DataProcessor.source.Core.IndexTypes
 {
 
@@ -23,7 +21,7 @@ namespace DataProcessor.source.Core.IndexTypes
                 _values[i] = other.Values[i];
             }
         }
-       
+
         public bool Equals(MultiKey other)
         {
             if (_values.Length != other._values.Length) return false;
@@ -105,6 +103,9 @@ namespace DataProcessor.source.Core.IndexTypes
         }
 
         // properties
+
+        public override Type IndexType => typeof(MultiKey);
+
         public override int Count => indexList.Count;
 
         public override IReadOnlyList<object> IndexList => indexList.Cast<object>().ToList().AsReadOnly();
@@ -132,7 +133,7 @@ namespace DataProcessor.source.Core.IndexTypes
             }).ToList();
 
             List<MultiKey> filteredList = new List<MultiKey>();
-            foreach(var item in convertedToMultikeys)
+            foreach (var item in convertedToMultikeys)
             {
                 List<int>? positions;
                 indexMap.TryGetValue(item, out positions);
@@ -146,7 +147,7 @@ namespace DataProcessor.source.Core.IndexTypes
                 else
                 {
                     // Nếu không tìm thấy, có thể thêm một thông báo hoặc xử lý khác
-                   throw new ArgumentException($"Key {item} not found in the index.");
+                    throw new ArgumentException($"Key {item} not found in the index.");
                 }
             }
             return new MultiIndex(filteredList);
@@ -194,7 +195,7 @@ namespace DataProcessor.source.Core.IndexTypes
         {
             if (index is object[] arr)
             {
-               return indexMap[new MultiKey(arr)];
+                return indexMap[new MultiKey(arr)];
             }
             if (index is MultiKey multiKey)
             {
@@ -262,7 +263,7 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     indexMap[(MultiKey)value] = new List<int>();
                 }
-                
+
                 indexMap[(MultiKey)value].Add(index);
 
             }
@@ -273,5 +274,6 @@ namespace DataProcessor.source.Core.IndexTypes
             return new MultiIndex(indexList);
         }
     }
+
 }
 

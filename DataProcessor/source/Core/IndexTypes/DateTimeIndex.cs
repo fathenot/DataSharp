@@ -41,6 +41,7 @@ namespace DataProcessor.source.Core.IndexTypes
 
         }
 
+        public override Type IndexType => typeof(DateTime);
         public override int Count => dateTimes.Count;
         public override IReadOnlyList<object> IndexList => dateTimes.Cast<object>().ToList().AsReadOnly();
         public override IReadOnlyList<int> GetIndexPosition(object datetime)

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection.Metadata.Ecma335;
 
 namespace DataProcessor.source.Core.IndexTypes
 {
@@ -16,6 +17,8 @@ namespace DataProcessor.source.Core.IndexTypes
             _step = step;
 
         }
+
+        public override Type IndexType => typeof(int);
 
         /// <summary>
         /// Number of values from start to stop, both inclusive. Empty when stop lies before start

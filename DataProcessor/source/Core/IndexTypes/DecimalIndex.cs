@@ -19,6 +19,7 @@ namespace DataProcessor.source.Core.IndexTypes
             }
         }
 
+        public override Type IndexType => typeof(decimal);
         public override int Count => decimals.Count;
         public override IReadOnlyList<object> IndexList => decimals.Cast<object>().ToList().AsReadOnly();
 

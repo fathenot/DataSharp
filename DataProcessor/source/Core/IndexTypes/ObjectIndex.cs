@@ -1,3 +1,5 @@
+using System.Reflection.Metadata.Ecma335;
+
 namespace DataProcessor.source.Core.IndexTypes
 {
     public class ObjectIndex : DataIndex
@@ -24,6 +26,8 @@ namespace DataProcessor.source.Core.IndexTypes
                 indexMap[objects[i]].Add(i);
             }
         }
+
+        public override Type IndexType => typeof(object);
         public override int Count => objects.Count;
         public override IReadOnlyList<object> IndexList => objects.AsReadOnly();
 

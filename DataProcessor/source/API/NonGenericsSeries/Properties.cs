@@ -1,3 +1,4 @@
+using DataProcessor.source.Core.IndexTypes;
 using DataProcessor.source.Core.ValueStorage;
 
 namespace DataProcessor.source.API.NonGenericsSeries
@@ -5,6 +6,8 @@ namespace DataProcessor.source.API.NonGenericsSeries
     public partial class Series
     {
         // this partial class contains properties of the series
+
+        public Type IndexType => this.index.IndexType;
 
         /// <summary>
         /// Gets the name of the series.
@@ -75,5 +78,10 @@ namespace DataProcessor.source.API.NonGenericsSeries
         /// Gets the underlying value storage for this instance.
         /// </summary>
         internal AbstractValueStorage Storage => valueStorage;
+
+        /// <summary>
+        /// Gets the underlying raw data index associated with this instance.
+        /// </summary>
+        internal DataIndex RawIndex => this.index;
     }
 }

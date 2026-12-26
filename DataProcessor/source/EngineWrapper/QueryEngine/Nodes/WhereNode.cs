@@ -12,10 +12,25 @@ namespace DataProcessor.source.EngineWrapper.QueryEngine.Nodes
 
         public Type ValueType { get; }
 
-        public SeriesWhereNode(Delegate predicate, Type valueType)
+        public SeriesWhereNode(Delegate predicate, Type valueType): base(valueType, valueType)
         {
             Predicate = predicate;
             ValueType = valueType;
+        }
+
+        protected override void Validate(Type currentType)
+        {
+            if (!TypeCompatibility.IsCompatible(InputType, currentType))
+            {
+                throw new InvalidOperationException(
+                    $"Where expects {InputType}, but received {currentType}.");
+            }
+        }
+
+        protected override void ResolveTypes(Type currentType)
+        {
+            InputType = currentType;
+            OutputType = currentType;
         }
     }
 }

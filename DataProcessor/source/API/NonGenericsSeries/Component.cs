@@ -15,7 +15,7 @@ namespace DataProcessor.source.API.NonGenericsSeries
         private string? seriesName;
         private DataIndex index;
         private AbstractValueStorage valueStorage;
-        public Type dataType; // data type of the series, can be null if empty or not set
+        private Type dataType; // data type of the series, can be null if empty or not set
 
         // handle multi threads, this will be implemented in the future
         private readonly Semaphore writeSemaphore = new Semaphore(1, 1);

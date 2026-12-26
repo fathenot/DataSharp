@@ -165,6 +165,8 @@ namespace DataProcessor.source.Core.IndexTypes
         {
             return new CharIndex(indexList);
         }
+
+        public override Type IndexType => typeof(char);
     }
 }
 
