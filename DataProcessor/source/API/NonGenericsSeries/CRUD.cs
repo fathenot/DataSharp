@@ -41,7 +41,7 @@ namespace DataProcessor.source.API.NonGenericsSeries
           string? name = null,
           bool copy = true)
         {
-            List<object?> values;
+            List<object?>? values = null;
             List<object>? finalIndex = null;
 
             // validate index must not contanin null if index is not null
@@ -54,8 +54,16 @@ namespace DataProcessor.source.API.NonGenericsSeries
                 }
             }
 
+            // fast path: statically typed numeric sequences are stored without boxing each element
+            if (dtype == null && data is not null && data is not IDictionary && data is not string
+                && TryCreateTypedValueStorage(data, copy, out var typedStorage, out var typedDataType))
+            {
+                this.dataType = typedDataType;
+                this.valueStorage = typedStorage;
+            }
+
             // handle data is dictionary or enumerable except string
-            if (data is IDictionary dict)
+            else if (data is IDictionary dict)
             {
                 values = new List<object?>();
                 finalIndex = new List<object>();
@@ -92,7 +100,11 @@ namespace DataProcessor.source.API.NonGenericsSeries
 
             //select the type of data storage with the given type or infer from values
            
-            if( dtype != null)// handle the user specified data type
+            if (values == null)
+            {
+                // storage was already created by the typed fast path
+            }
+            else if( dtype != null)// handle the user specified data type
             {
                 this.dataType = dtype;
                 // change type
@@ -103,12 +115,12 @@ namespace DataProcessor.source.API.NonGenericsSeries
             {
                 // infer the data type from the values
                 this.dataType = TypeInference.InferDataType(values)!;
-                // create the value storage based on the values and data type
-                this.valueStorage = CreateValueStorage(values, copy);
+                // create the value storage based on the inferred data type (avoids inferring it a second time)
+                this.valueStorage = CreateValueStorage(this.dataType, values, copy);
             }
 
             // if index is null, create a default RangeIndex with the length of values
-            if (index == null) this.index = new RangeIndex(0, values.Count-1);
+            if (index == null) this.index = new RangeIndex(0, this.valueStorage.Count-1);
             else
             {
                 if (this.valueStorage.Count == 0 && index.Count() == 0)

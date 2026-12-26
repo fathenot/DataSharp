@@ -1,5 +1,6 @@
 using DataProcessor.source.API.NonGenericsSeries;
 using DataProcessor.source.Core.ValueStorage;
+using DataProcessor.source.API.NonGenericsSeries.NumericTypeSystem;
 namespace DataProcessor.source.API.NonGenericsSeries
 {
     public partial class Series
@@ -19,102 +20,161 @@ namespace DataProcessor.source.API.NonGenericsSeries
         /// their inferred data type.</returns>
         internal static AbstractValueStorage CreateValueStorage(List<object?> elements, bool copy = false)
         {
-            var dataType = TypeInference.InferDataType(elements); // this is the actual datatype used to create storage;
-            var nonNullType = Nullable.GetUnderlyingType(dataType);
+            if (elements == null) throw new ArgumentNullException(nameof(elements));
 
-            if (nonNullType != null)
-            {
-                dataType = nonNullType;
-            }
-
-            if (dataType == typeof(bool))
-            {
-                // If the data type is boolean, we can use BoolStorage
-                if (elements.AsParallel().Any(x => x == null))
-                    return new BoolStorage(elements.Select(e => e == null ? (bool?)null : Convert.ToBoolean(e)).ToArray());
-                return new BoolStorage(elements.Select(Convert.ToBoolean).ToArray());
-
-            }
-            if (dataType == typeof(object))
-            {
-                return new ObjectValueStorage(elements.ToArray(), copy);
-            }
-            else if (dataType == typeof(string))
-            {
-                if (elements.AsParallel().Any(x => x == null))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (string?)null : Convert.ToString(e)).ToArray();
-                    return new StringStorage(elementsWithNulls);
-                }
-                return new StringStorage(elements.Select(Convert.ToString).ToArray(), copy);
-            }
-            else if (dataType == typeof(double))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (double?)null : Convert.ToDouble(e)).ToArray();
-                    return new DoubleValueStorage(elementsWithNulls);
-                }
-                return new DoubleValueStorage(elements.Select(Convert.ToDouble).ToArray(), false);
-            }
-            else if (dataType == typeof(decimal))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (decimal?)null : Convert.ToDecimal(e)).ToArray();
-                    return new DecimalStorage(elementsWithNulls);
-                }
-                return new DecimalStorage(elements.Select(Convert.ToDecimal).ToArray(), false);
-            }
-            else if (dataType == typeof(DateTime))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (DateTime?)null : Convert.ToDateTime(e)).ToArray();
-                    return new DateTimeStorage(elementsWithNulls);
-                }
-                return new DateTimeStorage(elements.Select(Convert.ToDateTime).ToArray());
-            }
-            else if (dataType == typeof(char))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (char?)null : Convert.ToChar(e)).ToArray();
-                    return new CharStorage(elementsWithNulls);
-                }
-                return new CharStorage(elements.Select(Convert.ToChar).ToArray(), false);
-            }
-            else if(dataType == typeof(int))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (int?)null : Convert.ToInt32(e)).ToArray();
-
-                    return new Int32ValuesStorage(elementsWithNulls);
-                }
-                return new Int32ValuesStorage(elements.Select(Convert.ToInt32).ToArray(), false);
-            }
-            else if (dataType == typeof(long))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (long?)null : Convert.ToInt64(e)).ToArray();
-
-                    return new Int64ValuesStorage(elementsWithNulls);
-                }
-                return new Int64ValuesStorage(elements.Select(Convert.ToInt64).ToArray(), false);
-            }
-            return new ObjectValueStorage(elements.ToArray(), copy);
-
+            var dataType = TypeInference.InferDataType(elements);
+            return CreateValueStorageCore(dataType, elements, copy);
         }
 
+        /// <summary>
+        /// Storage factories for the numeric kinds that have a dedicated storage, keyed by <see cref="NumericKind"/>.
+        /// </summary>
+        /// <remarks>
+        /// <c>ElementType</c> is the CLR type the kind is stored and inferred as (for example <c>short</c> is stored and
+        /// inferred as <c>int</c>), matching <see cref="NumericInference.InferNumericType"/>.
+        /// <c>FromTyped</c> builds storage straight from a statically typed sequence of any C# numeric type mapped to the
+        /// kind (<c>IEnumerable&lt;T&gt;</c> or <c>IEnumerable&lt;T?&gt;</c>), widening without boxing each element. It
+        /// returns <see langword="null"/> for any other source type (for example <c>nint</c>, which the boxed path does not
+        /// treat as numeric), which then goes through the boxed path. <c>ToArray</c> always copies, so the storage never
+        /// aliases the caller's collection.
+        /// <c>FromBoxed</c> builds storage from elements already converted to <c>ElementType</c>.
+        /// </remarks>
+        private static readonly Dictionary<NumericKind, NumericStorageFactory> NumericStorageFactories = new()
+        {
+            [NumericKind.Int32] = new(
+                ElementType: typeof(int),
+                FromTyped: data => data switch
+                {
+                    IEnumerable<int> e => new Int32ValuesStorage(e.ToArray(), copy: false),
+                    IEnumerable<int?> e => new Int32ValuesStorage(e.ToArray()),
+                    IEnumerable<short> e => new Int32ValuesStorage(e.Select(x => (int)x).ToArray(), copy: false),
+                    IEnumerable<short?> e => new Int32ValuesStorage(e.Select(x => (int?)x).ToArray()),
+                    IEnumerable<ushort> e => new Int32ValuesStorage(e.Select(x => (int)x).ToArray(), copy: false),
+                    IEnumerable<ushort?> e => new Int32ValuesStorage(e.Select(x => (int?)x).ToArray()),
+                    IEnumerable<byte> e => new Int32ValuesStorage(e.Select(x => (int)x).ToArray(), copy: false),
+                    IEnumerable<byte?> e => new Int32ValuesStorage(e.Select(x => (int?)x).ToArray()),
+                    IEnumerable<sbyte> e => new Int32ValuesStorage(e.Select(x => (int)x).ToArray(), copy: false),
+                    IEnumerable<sbyte?> e => new Int32ValuesStorage(e.Select(x => (int?)x).ToArray()),
+                    _ => null
+                },
+                FromBoxed: (converted, hasNull, copy) => hasNull
+                    ? new Int32ValuesStorage(converted.Select(e => IsStorageNull(e) ? (int?)null : Convert.ToInt32(e)).ToArray())
+                    : new Int32ValuesStorage(converted.Select(Convert.ToInt32).ToArray(), copy)),
+
+            [NumericKind.Int64] = new(
+                ElementType: typeof(long),
+                FromTyped: data => data switch
+                {
+                    IEnumerable<long> e => new Int64ValuesStorage(e.ToArray(), copy: false),
+                    IEnumerable<long?> e => new Int64ValuesStorage(e.ToArray()),
+                    _ => null
+                },
+                FromBoxed: (converted, hasNull, copy) => hasNull
+                    ? new Int64ValuesStorage(converted.Select(e => IsStorageNull(e) ? (long?)null : Convert.ToInt64(e)).ToArray())
+                    : new Int64ValuesStorage(converted.Select(Convert.ToInt64).ToArray(), copy)),
+
+            [NumericKind.Double] = new(
+                ElementType: typeof(double),
+                FromTyped: data => data switch
+                {
+                    IEnumerable<double> e => new DoubleValueStorage(e.ToArray(), copy: false),
+                    IEnumerable<double?> e => new DoubleValueStorage(e.ToArray()),
+                    IEnumerable<float> e => new DoubleValueStorage(e.Select(x => (double)x).ToArray(), copy: false),
+                    IEnumerable<float?> e => new DoubleValueStorage(e.Select(x => (double?)x).ToArray()),
+                    _ => null
+                },
+                FromBoxed: (converted, hasNull, copy) => hasNull
+                    ? new DoubleValueStorage(converted.Select(e => IsStorageNull(e) ? (double?)null : Convert.ToDouble(e)).ToArray())
+                    : new DoubleValueStorage(converted.Select(Convert.ToDouble).ToArray(), copy)),
+
+            [NumericKind.Decimal] = new(
+                ElementType: typeof(decimal),
+                FromTyped: data => data switch
+                {
+                    IEnumerable<decimal> e => new DecimalStorage(e.ToArray(), copy: false),
+                    IEnumerable<decimal?> e => new DecimalStorage(e.ToArray()),
+                    _ => null
+                },
+                FromBoxed: (converted, hasNull, copy) => hasNull
+                    ? new DecimalStorage(converted.Select(e => IsStorageNull(e) ? (decimal?)null : Convert.ToDecimal(e)).ToArray())
+                    : new DecimalStorage(converted.Select(Convert.ToDecimal).ToArray(), copy)),
+        };
+
+        private readonly record struct NumericStorageFactory(
+            Type ElementType,
+            Func<object, AbstractValueStorage?> FromTyped,
+            Func<List<object?>, bool, bool, AbstractValueStorage> FromBoxed);
+
+        /// <summary>
+        /// Tries to create storage directly from a statically typed numeric sequence, without boxing each element.
+        /// </summary>
+        /// <remarks>The result matches the boxed inference path: the data type is the kind's element type (for example
+        /// <c>int</c> for <c>short</c> input), or its nullable form when the data contains nulls. Empty and all-null input is delegated to the boxed path, which
+        /// infers <see cref="object"/> for it, so the source is still enumerated only once.</remarks>
+        /// <param name="data">The source collection.</param>
+        /// <param name="copy">Forwarded to the boxed path for empty or all-null input.</param>
+        /// <param name="storage">The created storage, when the method returns <see langword="true"/>.</param>
+        /// <param name="dataType">The data type of the created storage, when the method returns <see langword="true"/>.</param>
+        /// <returns><see langword="true"/> if <paramref name="data"/> is a sequence of a numeric type with a typed factory;
+        /// otherwise, <see langword="false"/> and the caller should use the boxed path.</returns>
+        internal static bool TryCreateTypedValueStorage(object data, bool copy, out AbstractValueStorage storage, out Type dataType)
+        {
+            storage = null!;
+            dataType = null!;
+
+            var elementType = GetSequenceElementType(data.GetType());
+            if (elementType == null)
+                return false;
+
+            var underlying = Nullable.GetUnderlyingType(elementType) ?? elementType;
+            var kind = NumericKindExtensions.GetNumericKind(underlying);
+            if (!NumericStorageFactories.TryGetValue(kind, out var factory))
+                return false;
+
+            var created = factory.FromTyped(data);
+            if (created == null)
+                return false;
+
+            int nullCount = created.NullIndices.Count();
+            if (nullCount == created.Count)
+            {
+                // Empty or all-null: build the same result the boxed path produces for it.
+                created.Dispose();
+                var nulls = new List<object?>(new object?[created.Count]);
+                dataType = TypeInference.InferDataType(nulls);
+                storage = CreateValueStorageCore(dataType, nulls, copy);
+                return true;
+            }
+
+            storage = created;
+            dataType = nullCount > 0 ? typeof(Nullable<>).MakeGenericType(factory.ElementType) : factory.ElementType;
+            return true;
+        }
+
+        /// <summary>
+        /// Gets the element type <c>T</c> of an array or a type implementing exactly one <c>IEnumerable&lt;T&gt;</c>.
+        /// </summary>
+        /// <remarks><see cref="Type.GetInterfaces"/> does not report variant interfaces, so a <c>List&lt;string&gt;</c>
+        /// yields <c>string</c> rather than <c>object</c>.</remarks>
+        private static Type? GetSequenceElementType(Type type)
+        {
+            if (type.IsArray)
+                return type.GetElementType();
+
+            Type? elementType = null;
+            foreach (var implemented in type.GetInterfaces())
+            {
+                if (!implemented.IsGenericType || implemented.GetGenericTypeDefinition() != typeof(IEnumerable<>))
+                    continue;
+
+                if (elementType != null)
+                    return null; // several IEnumerable<T>: ambiguous, use the boxed path
+
+                elementType = implemented.GetGenericArguments()[0];
+            }
+
+            return elementType;
+        }
         /// <summary>
         /// Converts an object to the specified type, handling common conversions including nullable types, enums,
         /// booleans, and GUIDs.
@@ -212,107 +272,66 @@ namespace DataProcessor.source.API.NonGenericsSeries
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="type"/> or <paramref name="elements"/> is <see langword="null"/>.</exception>
         internal static AbstractValueStorage CreateValueStorage(Type type, List<object?> elements, bool copy)
         {
-            //check valid arguments
-            if (type == null) throw new ArgumentNullException($"data type must not be null {nameof(type)}");
-            if (elements == null) throw new ArgumentNullException($"{nameof(elements)} must not be null");
+            if (type == null) throw new ArgumentNullException(nameof(type));
+            if (elements == null) throw new ArgumentNullException(nameof(elements));
 
-            // fault tolerance if type is value type and not nullable but elements contains null -> change type
-            Type? changedType = null;
-            if (type.IsValueType && Nullable.GetUnderlyingType(type) == null)
-            {
-                if (elements.AsParallel().Any(e => e == null))
-                {
-                    changedType = typeof(Nullable<>).MakeGenericType(type);
-                }
-            }
-
-            //change data type of all elements
-            object?[] changedTypeElements;
-            if (changedType == null)
-            {
-                changedTypeElements = elements.Select(element => ChangeType(element, type)).ToArray();
-            }
-            else
-            {
-                changedTypeElements = elements.Select(element => ChangeType(element, changedType)).ToArray();
-            }
-
-
-            // create storage
-            if (type == typeof(bool))
-            {
-                // If the data type is boolean, we can use BoolStorage
-                if (elements.AsParallel().Any(x => x == null))
-                    return new BoolStorage(elements.Select(e => e == null ? (bool?)null : Convert.ToBoolean(e)).ToArray());
-                return new BoolStorage(elements.Select(Convert.ToBoolean).ToArray());
-            }
-            if (type == typeof(object))
-            {
-                return new ObjectValueStorage(elements.ToArray(), copy);
-            }
-            else if (type == typeof(string))
-            {
-                if (elements.AsParallel().Any(element => element == null))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (string?)null : Convert.ToString(e)).ToArray();
-                    return new StringStorage(elementsWithNulls);
-                }
-                return new StringStorage(elements.Select(Convert.ToString).ToArray(), copy);
-            }
-            else if (type == typeof(double))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (double?)null : Convert.ToDouble(e)).ToArray();
-                    return new DoubleValueStorage(elementsWithNulls);
-                }
-                return new DoubleValueStorage(elements.Select(Convert.ToDouble).ToArray(), false);
-            }
-            else if (type == typeof(decimal))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (decimal?)null : Convert.ToDecimal(e)).ToArray();
-                    return new DecimalStorage(elementsWithNulls);
-                }
-                return new DecimalStorage(elements.Select(Convert.ToDecimal).ToArray(), false);
-            }
-            else if (type == typeof(DateTime))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (DateTime?)null : Convert.ToDateTime(e)).ToArray();
-                    return new DateTimeStorage(elementsWithNulls);
-                }
-                return new DateTimeStorage(elements.Select(Convert.ToDateTime).ToArray());
-            }
-            else if (type == typeof(char))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (char?)null : Convert.ToChar(e)).ToArray();
-                    return new CharStorage(elementsWithNulls);
-                }
-                return new CharStorage(elements.Select(Convert.ToChar).ToArray(), false);
-            }
-            else if (TypeInference.IsIntegerType(type))
-            {
-                if ((elements.AsParallel().Any(element => element == null)))
-                {
-                    // If there are nulls, we need to use nullable long
-                    var elementsWithNulls = elements.Select(e => e == null ? (long?)null : Convert.ToInt64(e)).ToArray();
-                    return new Int64ValuesStorage(elementsWithNulls);
-                }
-                return new Int64ValuesStorage(elements.Select(Convert.ToInt64).ToArray(), false);
-            }
-            return new ObjectValueStorage(elements.ToArray(), copy);
-
+            return CreateValueStorageCore(type, elements, copy);
         }
+
+        private static AbstractValueStorage CreateValueStorageCore(Type type, List<object?> elements, bool copy)
+        {
+            var dataType = Nullable.GetUnderlyingType(type) ?? type;
+            var converted = ConvertElements(dataType, elements);
+            var hasNull = converted.Any(IsStorageNull);
+            var numericKind = NumericKindExtensions.GetNumericKind(dataType);
+
+            if (NumericStorageFactories.TryGetValue(numericKind, out var numericFactory))
+                return numericFactory.FromBoxed(converted, hasNull, copy);
+
+            if (dataType == typeof(bool))
+            {
+                if (hasNull)
+                    return new BoolStorage(converted.Select(e => IsStorageNull(e) ? (bool?)null : Convert.ToBoolean(e)).ToArray());
+
+                return new BoolStorage(converted.Select(Convert.ToBoolean).ToArray());
+            }
+
+            if (dataType == typeof(string))
+            {
+                return new StringStorage(converted.Select(e => IsStorageNull(e) ? null : Convert.ToString(e)).ToArray(), copy);
+            }
+
+            if (dataType == typeof(DateTime))
+            {
+                if (hasNull)
+                    return new DateTimeStorage(converted.Select(e => IsStorageNull(e) ? (DateTime?)null : Convert.ToDateTime(e)).ToArray());
+
+                return new DateTimeStorage(converted.Select(Convert.ToDateTime).ToArray());
+            }
+
+            if (dataType == typeof(char))
+            {
+                if (hasNull)
+                    return new CharStorage(converted.Select(e => IsStorageNull(e) ? (char?)null : Convert.ToChar(e)).ToArray());
+
+                return new CharStorage(converted.Select(Convert.ToChar).ToArray(), copy);
+            }
+
+            return new ObjectValueStorage(converted.ToArray(), copy);
+        }
+
+        private static List<object?> ConvertElements(Type type, List<object?> elements)
+        {
+            if (type == typeof(object))
+                return elements.Select(e => IsStorageNull(e) ? null : e).ToList();
+
+            return elements.Select(e => IsStorageNull(e) ? null : ChangeType(e, type)).ToList();
+        }
+
+        private static bool IsStorageNull(object? value)
+        {
+            return value == null || value == DBNull.Value;
+        }    
     }
 }
 

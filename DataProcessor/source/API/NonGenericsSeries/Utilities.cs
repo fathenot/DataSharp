@@ -1,6 +1,5 @@
-using DataProcessor.source.API.NonGenericsSeries;
-using DataProcessor.source.Core.IndexTypes;
 using DataProcessor.source.API.GenericsSeries;
+using DataProcessor.source.Core.IndexTypes;
 using DataProcessor.source.Core.ValueStorage;
 
 namespace DataProcessor.source.API.NonGenericsSeries
@@ -212,196 +211,37 @@ namespace DataProcessor.source.API.NonGenericsSeries
             {
                 case Int32ValuesStorage int32ValuesStorage:
                     {
-                        // Xử lý khi storage là kiểu int
-                        var nonNullVals = int32ValuesStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            foreach (var val in nonNullVals)
-                            {
-                                ListedValues.Add(val);
-                            }
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-
-                            }
-                            foreach (var val in nonNullVals)
-                            {
-                                ListedValues.Add(val);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                        
+                        return SortValueTyped<int>(int32ValuesStorage.NonNullValues, ascending, nullsFirst);
                     }
 
-                case Int64ValuesStorage intStorage:
+                case Int64ValuesStorage int64Storage:
                     {
-                        // Xử lý khi storage là kiểu int
-                        var nonNullVals = intStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            foreach (var val in nonNullVals)
-                            {
-                                ListedValues.Add(val);
-                            }
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-
-                            }
-                            foreach (var val in nonNullVals)
-                            {
-                                ListedValues.Add(val);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                        return SortValueTyped<long>(int64Storage.NonNullValues, ascending, nullsFirst);
                     }
 
                 case DoubleValueStorage doubleStorage:
                     {
-                        // Xử lý khi storage là kiểu double
-                        var nonNullVals = doubleStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            ListedValues.AddRange(nonNullVals);
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                                ListedValues.AddRange(nonNullVals);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                        return SortValueTyped<double>(doubleStorage.NonNullValues, ascending, nullsFirst);
                     }
 
                 case DateTimeStorage dateStorage:
                     {
                         // Xử lý DateTime
-                        var nonNullVals = dateStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            ListedValues.AddRange(nonNullVals);
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                                ListedValues.AddRange(nonNullVals);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                        return SortValueTyped<DateTime>(dateStorage.NonNullValues, ascending, nullsFirst);
                     }
 
                 case StringStorage stringStorage:
                     {
-                        // Xử lý khi storage là kiểu string
-                        var nonNullVals = stringStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            ListedValues.AddRange(nonNullVals);
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                                ListedValues.AddRange(nonNullVals);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                       return SortValueTyped<string>(stringStorage.NonNullValues, ascending, nullsFirst);
                     }
                 case DecimalStorage decimalStorage:
                     {
-                        // Xử lý khi storage là kiểu decimal
-                        var nonNullVals = decimalStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            ListedValues.AddRange(nonNullVals);
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                                ListedValues.AddRange(nonNullVals);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                        return SortValueTyped<decimal>(decimalStorage.NonNullValues, ascending, nullsFirst);
                     }
                 case CharStorage charStorage:
                     {
-                        // Xử lý khi storage là kiểu char
-                        var nonNullVals = charStorage.NonNullValues;
-                        var ListedIndex = this.index.ToList();
-                        EngineWrapper.SortingEngine.IndexValueSorter.SortByValue(nonNullVals, this.index.ToList(), ascending);
-                        var ListedValues = new List<object?>();
-                        if (!nullsFirst)
-                        {
-                            ListedValues.AddRange(nonNullVals);
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < this.valueStorage.NullIndices.Count(); i++)
-                            {
-                                ListedValues.Add(null);
-                                ListedValues.AddRange(nonNullVals);
-                            }
-                        }
-                        return new Series(ListedValues, ListedIndex, this.dataType, this.seriesName);
+                        return SortValueTyped<char>(charStorage.NonNullValues, ascending, nullsFirst);
                     }
 
                 default:
@@ -554,9 +394,10 @@ namespace DataProcessor.source.API.NonGenericsSeries
         /// provided by positions.</returns>
         public Series Take(IEnumerable<int> positions)
         {
-            List<object?>values = new List<object?>();
+            List<object?> values = new List<object?>();
             List<object> index = new List<object>();
-            foreach (int position in positions) {
+            foreach (int position in positions)
+            {
                 values.Add(this.valueStorage.GetValue(position));
                 index.Add(this.index.GetIndex(position));
             }

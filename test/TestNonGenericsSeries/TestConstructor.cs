@@ -155,6 +155,7 @@ namespace test.TestNonGenericsSeries
         }
 
         [Fact]
+        [Trait("Category", "Stress")]
         public void testMatchCountStorageAndIndex()
         {
             int count = 2_000_000;

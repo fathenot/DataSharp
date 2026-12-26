@@ -31,7 +31,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 }
                 else
                 {
-                    values[i] = Convert.ToDecimal(decimals[i]);
+                    values[i] = decimals[i]!.Value;
                     nullBitMap.SetNull(i, false);
                 }
             }

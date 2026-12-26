@@ -33,7 +33,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 }
                 else
                 {
-                    values[i] = Convert.ToDouble(array[i]);
+                    values[i] = array[i]!.Value;
                     nullBitMap.SetNull(i, false);
                 }
             }
