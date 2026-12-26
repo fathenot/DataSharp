@@ -3,7 +3,11 @@ namespace DataProcessor.source.Core.IndexTypes
     public class Int64Index : DataIndex
     {
         private readonly List<long> indexList;
-        private readonly Dictionary<long, List<int>> indexMap;
+        private Dictionary<long, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<long, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<long>(indexList));
 
         private long ConvertToLong(object key)
         {
@@ -19,21 +23,9 @@ namespace DataProcessor.source.Core.IndexTypes
             }
         }
         public Int64Index(List<long> indexList)
-            : base(indexList.Cast<object>().ToList())
         {
+            ArgumentNullException.ThrowIfNull(indexList);
             this.indexList = indexList;
-            indexMap = new Dictionary<long, List<int>>();
-
-            // Xây dựng dictionary ánh xạ giữa index và các vị trí
-            for (int i = 0; i < indexList.Count; i++)
-            {
-                long key = indexList[i];
-                if (!indexMap.ContainsKey(key))
-                {
-                    indexMap[key] = new List<int>();
-                }
-                indexMap[key].Add(i);
-            }
         }
 
         public override Type IndexType => typeof(Int64);
@@ -140,24 +132,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                long oldValue = indexList[index];
-                indexList[index] = (char)value;
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (indexMap[oldValue].Count == 0)
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey((char)value))
-                {
-                    indexMap[(char)value] = new List<int>();
-                }
-                indexMap[(char)value].Add(index);
+                var newKey = (long)value; // validate before anything changes
+                MovePosition(indexMap, indexList[index], newKey, index);
+                indexList[index] = newKey;
             }
         }
 

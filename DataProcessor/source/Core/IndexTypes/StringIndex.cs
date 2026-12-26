@@ -6,7 +6,12 @@ namespace DataProcessor.source.Core.IndexTypes
     public class StringIndex : DataIndex, IEnumerable<string>
     {
         private readonly string[] stringIndexes;
-        private readonly Dictionary<string, List<int>> indexMap;
+        private readonly NormalizationForm normalizationForm;
+        private Dictionary<string, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<string, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<string>(stringIndexes));
 
         /// <summary>
         /// Normalizes a Unicode string to the specified normalization form.
@@ -49,17 +54,11 @@ namespace DataProcessor.source.Core.IndexTypes
                 throw new ArgumentException("String indexes cannot contain null values.");
             }
 
+            this.normalizationForm = normalizationForm;
             this.stringIndexes = new string[stringIndexes.Count];
-            indexMap = new Dictionary<string, List<int>>();
             for (int i = 0; i < stringIndexes.Count; i++)
             {
-                var normalizedKey = NormalizeUnicode(stringIndexes[i], normalizationForm);
-                this.stringIndexes[i] = normalizedKey;
-                if (!indexMap.ContainsKey(normalizedKey))
-                {
-                    indexMap[normalizedKey] = new List<int>();
-                }
-                indexMap[normalizedKey].Add(i);
+                this.stringIndexes[i] = NormalizeUnicode(stringIndexes[i], normalizationForm);
             }
         }
 
@@ -242,24 +241,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                var oldValue = stringIndexes[index];
-                stringIndexes[index] = value.ToString();
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (indexMap[oldValue].Count == 0)
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey(Convert.ToString(value)))
-                {
-                    indexMap[Convert.ToString(value)] = new List<int>();
-                }
-                indexMap[Convert.ToString(value)].Add(index);
+                var newKey = NormalizeUnicode(value.ToString()!, normalizationForm); // validate before anything changes
+                MovePosition(indexMap, stringIndexes[index], newKey, index);
+                stringIndexes[index] = newKey;
             }
 
         }

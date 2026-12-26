@@ -24,6 +24,46 @@ namespace DataProcessor.source.Core.IndexTypes
         protected DataIndex(List<object> indexList) { }
 
         /// <summary>
+        /// Builds the key -> positions map that derived indexes use for lookups.
+        /// </summary>
+        private protected static Dictionary<TKey, List<int>> BuildPositionMap<TKey>(IReadOnlyList<TKey> keys)
+            where TKey : notnull
+        {
+            var map = new Dictionary<TKey, List<int>>();
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (!map.TryGetValue(keys[i], out var positions))
+                    map[keys[i]] = positions = new List<int>();
+                positions.Add(i);
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Moves <paramref name="position"/> from <paramref name="oldKey"/> to <paramref name="newKey"/> in a
+        /// position map, keeping every position list in ascending order so the first entry stays the first occurrence.
+        /// Call it before writing the new key, so a map built on demand still reflects the old values.
+        /// </summary>
+        private protected static void MovePosition<TKey>(
+            Dictionary<TKey, List<int>> map, TKey oldKey, TKey newKey, int position)
+            where TKey : notnull
+        {
+            if (map.TryGetValue(oldKey, out var oldPositions))
+            {
+                oldPositions.Remove(position);
+                if (oldPositions.Count == 0)
+                    map.Remove(oldKey);
+            }
+
+            if (!map.TryGetValue(newKey, out var positions))
+                map[newKey] = positions = new List<int>();
+
+            int at = positions.BinarySearch(position);
+            if (at < 0)
+                positions.Insert(~at, position);
+        }
+
+        /// <summary>
         /// Gets the number of elements in the index.
         /// </summary>
         public abstract int Count { get; }

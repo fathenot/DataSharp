@@ -10,7 +10,11 @@ namespace DataProcessor.source.Core.IndexTypes
     public class CharIndex : DataIndex
     {
         private readonly List<char> indexList;
-        private readonly Dictionary<char, List<int>> indexMap;
+        private Dictionary<char, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<char, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<char>(indexList));
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CharIndex"/> class, which maps characters to their positions in
@@ -21,20 +25,10 @@ namespace DataProcessor.source.Core.IndexTypes
         /// within the list.</remarks>
         /// <param name="indexList">A list of characters to be indexed. Each character in the list will be mapped to its corresponding
         /// positions.</param>
-        public CharIndex(List<char> indexList): base(indexList.Cast<object>().ToList())
+        public CharIndex(List<char> indexList)
         {
+            ArgumentNullException.ThrowIfNull(indexList);
             this.indexList = indexList;
-            indexMap = new Dictionary<char, List<int>>();
-            // Xây dựng dictionary ánh xạ giữa DataIndex và các vị trí
-            for (int i = 0; i < indexList.Count; i++)
-            {
-                char key = indexList[i];
-                if (!indexMap.ContainsKey(key))
-                {
-                    indexMap[key] = new List<int>();
-                }
-                indexMap[key].Add(i);
-            }
         }
 
         public override int Count => indexList.Count;
@@ -140,24 +134,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(DataIndex), "DataIndex is out of range.");
                 }
-                char oldValue = indexList[DataIndex];
-                indexList[DataIndex] = (char)value;
-                
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(DataIndex);
-                    if (!indexMap[oldValue].Any())
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-                
-                if (!indexMap.ContainsKey((char)value))
-                {
-                    indexMap[(char)value] = new List<int>();
-                }
-                indexMap[(char)value].Add(DataIndex);
+                var newKey = (char)value; // validate before anything changes
+                MovePosition(indexMap, indexList[DataIndex], newKey, DataIndex);
+                indexList[DataIndex] = newKey;
             }
         }
 

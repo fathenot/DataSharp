@@ -65,41 +65,26 @@ namespace DataProcessor.source.Core.IndexTypes
     public class MultiIndex : DataIndex
     {
         private List<MultiKey> indexList;
-        private Dictionary<MultiKey, List<int>> indexMap;
+        private Dictionary<MultiKey, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<MultiKey, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<MultiKey>(indexList));
 
         // constructors
         public MultiIndex(List<object[]> indexList) : base()
         {
             this.indexList = new List<MultiKey>(indexList.Count);
-            indexMap = new Dictionary<MultiKey, List<int>>();
-
-            // Xây dựng dictionary ánh xạ giữa index và các vị trí
             for (int i = 0; i < indexList.Count; i++)
             {
-                var key = new MultiKey(indexList[i]);
-                this.indexList.Add(key);
-
-                if (!indexMap.ContainsKey(key))
-                {
-                    indexMap[key] = new List<int>();
-                }
-                indexMap[key].Add(i);
+                this.indexList.Add(new MultiKey(indexList[i]));
             }
         }
 
         public MultiIndex(List<MultiKey> indexList)
         {
+            ArgumentNullException.ThrowIfNull(indexList);
             this.indexList = indexList;
-            indexMap = new Dictionary<MultiKey, List<int>>();
-            for (int i = 0; i < indexList.Count; i++)
-            {
-                var key = indexList[i];
-                if (!indexMap.ContainsKey(key))
-                {
-                    indexMap[key] = new List<int>();
-                }
-                indexMap[key].Add(i);
-            }
         }
 
         // properties
@@ -246,26 +231,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                var oldValue = indexList[index];
-                indexList[index] = (MultiKey)value;
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (indexMap[oldValue].Count == 0)
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey((MultiKey)value))
-                {
-                    indexMap[(MultiKey)value] = new List<int>();
-                }
-
-                indexMap[(MultiKey)value].Add(index);
-
+                var newKey = (MultiKey)value; // validate before anything changes
+                MovePosition(indexMap, indexList[index], newKey, index);
+                indexList[index] = newKey;
             }
         }
 

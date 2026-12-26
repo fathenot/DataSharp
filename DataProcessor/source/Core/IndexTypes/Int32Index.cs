@@ -3,7 +3,11 @@ namespace DataProcessor.source.Core.IndexTypes
     public class Int32Index : DataIndex
     {
         private readonly List<int> indexList;
-        private readonly Dictionary<int, List<int>> indexMap;
+        private Dictionary<int, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<int, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<int>(indexList));
 
         private int ConvertToInt(object key)
         {
@@ -20,20 +24,9 @@ namespace DataProcessor.source.Core.IndexTypes
         }
 
         public Int32Index(List<int> indexList)
-            : base(indexList.Cast<object>().ToList())
         {
+            ArgumentNullException.ThrowIfNull(indexList);
             this.indexList = indexList;
-            indexMap = new Dictionary<int, List<int>>();
-
-            for (int i = 0; i < indexList.Count; i++)
-            {
-                int key = indexList[i];
-                if (!indexMap.ContainsKey(key))
-                {
-                    indexMap[key] = new List<int>();
-                }
-                indexMap[key].Add(i);
-            }
         }
 
         public override Type IndexType => typeof(Int32);
@@ -138,23 +131,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                int oldValue = indexList[index];
-                indexList[index] = (int)value;
-
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (indexMap[oldValue].Count == 0)
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey((int)value))
-                {
-                    indexMap[(int)value] = new List<int>();
-                }
-                indexMap[(int)value].Add(index);
+                var newKey = (int)value; // validate before anything changes
+                MovePosition(indexMap, indexList[index], newKey, index);
+                indexList[index] = newKey;
             }
         }
 
