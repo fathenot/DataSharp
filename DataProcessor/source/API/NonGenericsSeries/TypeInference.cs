@@ -33,8 +33,9 @@ namespace DataProcessor.source.API.NonGenericsSeries
         /// </exception>
         internal static bool IsIntegerType(Type type)
         {
-            return NumericKindExtensions.GetNumericKind(type).IsInteger(
-);
+            // if type is nullable 
+            type = Nullable.GetUnderlyingType(type)?? type;
+            return NumericKindExtensions.GetNumericKind(type).IsInteger();
         }
 
 

@@ -1,9 +1,15 @@
+using System.Reflection.Metadata.Ecma335;
+
 namespace DataProcessor.source.Core.IndexTypes
 {
     public class ObjectIndex : DataIndex
     {
         private readonly List<object> objects;
-        private readonly Dictionary<object, List<int>> indexMap;
+        private Dictionary<object, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<object, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<object>(objects));
         /// <summary>
         /// Initializes a new instance of the <see cref="ObjectIndex"/> class, creating an index for the specified list
         /// of objects.
@@ -13,17 +19,13 @@ namespace DataProcessor.source.Core.IndexTypes
         /// <param name="objects">The list of objects to index. Cannot be null.</param>
         public ObjectIndex(List<object> objects) : base(objects)
         {
+            ArgumentNullException.ThrowIfNull(objects);
+            if (objects.Contains(null!))
+                throw new ArgumentNullException(nameof(objects), "Index keys cannot be null.");
             this.objects = objects;
-            indexMap = new Dictionary<object, List<int>>();
-            for (int i = 0; i < objects.Count; i++)
-            {
-                if (!indexMap.ContainsKey(objects[i]))
-                {
-                    indexMap[objects[i]] = new List<int>();
-                }
-                indexMap[objects[i]].Add(i);
-            }
         }
+
+        public override Type IndexType => typeof(object);
         public override int Count => objects.Count;
         public override IReadOnlyList<object> IndexList => objects.AsReadOnly();
 
@@ -129,24 +131,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                object oldValue = objects[index];
-                objects[index] = value;
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (indexMap[oldValue].Count == 0)
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey(value))
-                {
-                    indexMap[value] = new List<int>();
-                }
-                indexMap[value].Add(index);
+                var newKey = value ?? throw new ArgumentNullException(nameof(value), "Index keys cannot be null."); // validate before anything changes
+                MovePosition(indexMap, objects[index], newKey, index);
+                objects[index] = newKey;
             }
         }
 

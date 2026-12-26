@@ -85,6 +85,9 @@ namespace DataProcessor.source.Core.ValueStorage
 
         internal NullBitMap NullBitmap => _nullBitMap;
 
+        /// <summary>Reads the raw value without boxing; check the null bitmap first.</summary>
+        internal bool GetBoolean(int index) => _values[index];
+
         internal override StorageKind storageKind => StorageKind.Boolean;
 
         internal override nint GetNativeBufferPointer()

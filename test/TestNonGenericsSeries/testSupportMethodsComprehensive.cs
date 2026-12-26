@@ -433,6 +433,7 @@ namespace test.TestNonGenericsSeries
         #region Performance Tests
 
         [Fact]
+        [Trait("Category", "Stress")]
         public void InferDataType_Performance_OneMillion()
         {
             var values = Enumerable.Range(0, 1_000_000)

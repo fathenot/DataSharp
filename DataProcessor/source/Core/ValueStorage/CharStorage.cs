@@ -7,7 +7,7 @@ namespace DataProcessor.source.Core.ValueStorage
     {
         private readonly char[] _chars;
         private readonly NullBitMap _nullBitMap;
-        private readonly GCHandle _handle;
+        private readonly PinnedBuffer _handle;
 
         public CharStorage(char?[] chars)
         {
@@ -28,7 +28,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 }
             }
 
-            _handle = GCHandle.Alloc(_chars, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_chars);
         }
 
         internal CharStorage(char[] chars, bool copy = true)
@@ -41,7 +41,7 @@ namespace DataProcessor.source.Core.ValueStorage
                 _nullBitMap.SetNull(i, false);
             }
 
-            _handle = GCHandle.Alloc(_chars, GCHandleType.Pinned);
+            _handle = new PinnedBuffer(_chars);
         }
 
         internal override Type ElementType => typeof(char);
@@ -74,7 +74,14 @@ namespace DataProcessor.source.Core.ValueStorage
 
         internal override nint GetNativeBufferPointer()
         {
-            return _handle.AddrOfPinnedObject();
+            return _handle.Address;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // PinnedBuffer has its own finalizer, so it only needs releasing on explicit dispose.
+            if (disposing)
+                _handle.Dispose();
         }
 
         internal override object? GetValue(int index)

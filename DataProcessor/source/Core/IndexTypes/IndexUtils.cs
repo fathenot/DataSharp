@@ -13,6 +13,7 @@ namespace DataProcessor.source.Core.IndexTypes
         public static bool IsGroupedIndexElement(object? item)
         {
             return item is object[] ||
+                   item is MultiKey ||
                    item is List<object> ||
                    item is ITuple || // covers both Tuple<> and ValueTuple<>
                    item?.GetType().FullName?.StartsWith("System.ValueTuple") == true;

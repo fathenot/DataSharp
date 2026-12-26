@@ -101,6 +101,7 @@ namespace test.TestStorage
         }
 
         [Fact]
+        [Trait("Category", "Stress")]
         public void TestMillionsElementsInIntStorage()
         {
             var millionElements = new long?[1000000];
@@ -124,6 +125,7 @@ namespace test.TestStorage
 
         // stress test
         [Fact]
+        [Trait("Category", "Stress")]
         public void TestIntStorage_ComplexLinqFilter()
         {
             var millionElements = new long?[10_000_000];

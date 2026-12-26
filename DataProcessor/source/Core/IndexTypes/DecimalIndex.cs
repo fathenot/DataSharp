@@ -3,22 +3,19 @@ namespace DataProcessor.source.Core.IndexTypes
     public class DecimalIndex : DataIndex
     {
         List<decimal> decimals;
-        Dictionary<decimal, List<int>> indexMap;
+        private Dictionary<decimal, List<int>>? positionMap;
 
-        public DecimalIndex(List<decimal> decimals) : base(decimals.Cast<object>().ToList())
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<decimal, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<decimal>(decimals));
+
+        public DecimalIndex(List<decimal> decimals)
         {
+            ArgumentNullException.ThrowIfNull(decimals);
             this.decimals = decimals;
-            indexMap = new Dictionary<decimal, List<int>>();
-            for (int i = 0; i < decimals.Count; i++)
-            {
-                if (!indexMap.ContainsKey(decimals[i]))
-                {
-                    indexMap[decimals[i]] = new List<int>();
-                }
-                indexMap[decimals[i]].Add(i);
-            }
         }
 
+        public override Type IndexType => typeof(decimal);
         public override int Count => decimals.Count;
         public override IReadOnlyList<object> IndexList => decimals.Cast<object>().ToList().AsReadOnly();
 
@@ -164,24 +161,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                decimal oldValue = decimals[index];
-                decimals[index] = (decimal)value;
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (!indexMap[oldValue].Any())
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey((decimal)value))
-                {
-                    indexMap[(decimal)value] = new List<int>();
-                }
-                indexMap[(decimal)value].Add(index);
+                var newKey = (decimal)value; // validate before anything changes
+                MovePosition(indexMap, decimals[index], newKey, index);
+                decimals[index] = newKey;
             }
         }
 

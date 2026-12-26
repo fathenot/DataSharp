@@ -86,3 +86,34 @@ namespace test.TestIndex
         }
     }
 }
+
+namespace test.TestIndex
+{
+    public class TestRangeIndexInclusiveEnd
+    {
+        [Theory]
+        [InlineData(0, -1, 1, 0)]
+        [InlineData(5, 2, 1, 0)]
+        [InlineData(2, 5, -1, 0)]
+        [InlineData(3, 3, 1, 1)]
+        [InlineData(0, 4, 2, 3)]
+        [InlineData(0, 5, 2, 3)]
+        [InlineData(5, 0, -2, 3)]
+        public void Count_AndDistinct_IncludeEnd(int start, int stop, int step, int expected)
+        {
+            var index = new DataProcessor.source.Core.IndexTypes.RangeIndex(start, stop, step);
+
+            Assert.Equal(expected, index.Count);
+            Assert.Equal(expected, index.IndexList.Count);
+            Assert.Equal(index.IndexList, index.DistinctIndices());
+        }
+
+        [Fact]
+        public void EmptySeries_HasEmptyIndex()
+        {
+            var series = new DataProcessor.source.API.NonGenericsSeries.Series(data: new List<object>(), dtype: typeof(int));
+
+            Assert.Empty(series.Index);
+        }
+    }
+}

@@ -5,7 +5,11 @@ namespace DataProcessor.source.Core.IndexTypes
     public class DateTimeIndex : DataIndex
     {
         private readonly List<DateTime> dateTimes;
-        private readonly Dictionary<DateTime, List<int>> indexMap;
+        private Dictionary<DateTime, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<DateTime, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<DateTime>(dateTimes));
 
         // private methods
 
@@ -26,21 +30,14 @@ namespace DataProcessor.source.Core.IndexTypes
             }
         }
 
-        public DateTimeIndex(List<DateTime> times) : base(times.Cast<object>().ToList())
+        public DateTimeIndex(List<DateTime> times)
         {
+            ArgumentNullException.ThrowIfNull(times);
             dateTimes = times;
-            indexMap = new Dictionary<DateTime, List<int>>();
-            for (int i = 0; i < times.Count; i++)
-            {
-                if (!indexMap.ContainsKey(times[i]))
-                {
-                    indexMap[times[i]] = new List<int>();
-                }
-                indexMap[times[i]].Add(i);
-            }
 
         }
 
+        public override Type IndexType => typeof(DateTime);
         public override int Count => dateTimes.Count;
         public override IReadOnlyList<object> IndexList => dateTimes.Cast<object>().ToList().AsReadOnly();
         public override IReadOnlyList<int> GetIndexPosition(object datetime)
@@ -139,24 +136,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-               DateTime oldValue = dateTimes[index];
-                dateTimes[index] = (DateTime)value;
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (!indexMap[oldValue].Any())
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey((DateTime)value))
-                {
-                    indexMap[(DateTime)value] = new List<int>();
-                }
-                indexMap[(DateTime)value].Add(index);
+                var newKey = (DateTime)value; // validate before anything changes
+                MovePosition(indexMap, dateTimes[index], newKey, index);
+                dateTimes[index] = newKey;
             }
         }
 

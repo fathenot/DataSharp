@@ -3,7 +3,11 @@ namespace DataProcessor.source.Core.IndexTypes
     public class DoubleIndex : DataIndex
     {
         private readonly List<double> indexList;
-        private readonly Dictionary<double, List<int>> indexMap;
+        private Dictionary<double, List<int>>? positionMap;
+
+        // Key -> positions. Built on the first lookup: queries only read keys by position.
+        private Dictionary<double, List<int>> indexMap =>
+            positionMap ?? LazyInitializer.EnsureInitialized(ref positionMap, () => BuildPositionMap<double>(indexList));
 
         private static double ConvertToDouble(object value)
         {
@@ -19,20 +23,13 @@ namespace DataProcessor.source.Core.IndexTypes
             }
         }
         // constructor
-        public DoubleIndex(List<double> index) : base(index.Cast<object>().ToList())
+        public DoubleIndex(List<double> index)
         {
+            ArgumentNullException.ThrowIfNull(index);
             indexList = index;
-            indexMap = new Dictionary<double, List<int>>();
-            for (int i = 0; i < index.Count; i++)
-            {
-                if (!indexMap.ContainsKey(index[i]))
-                {
-                    indexMap[index[i]] = new List<int>();
-                }
-
-                indexMap[index[i]].Add(i);
-            }
         }
+
+        public override Type IndexType => typeof(double);
 
         public override int Count => indexList.Count;
 
@@ -130,24 +127,9 @@ namespace DataProcessor.source.Core.IndexTypes
                 {
                     throw new ArgumentOutOfRangeException(nameof(index), "Index is out of range.");
                 }
-                double oldValue = indexList[index];
-                indexList[index] = (double)value;
-
-                // Cập nhật indexMap
-                if (indexMap.ContainsKey(oldValue))
-                {
-                    indexMap[oldValue].Remove(index);
-                    if (indexMap[oldValue].Count == 0)
-                    {
-                        indexMap.Remove(oldValue);
-                    }
-                }
-
-                if (!indexMap.ContainsKey((double)value))
-                {
-                    indexMap[(double)value] = new List<int>();
-                }
-                indexMap[(double)value].Add(index);
+                var newKey = (double)value; // validate before anything changes
+                MovePosition(indexMap, indexList[index], newKey, index);
+                indexList[index] = newKey;
             }
         }
 

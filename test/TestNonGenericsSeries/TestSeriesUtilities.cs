@@ -1,6 +1,5 @@
 ﻿using DataProcessor.source.API.NonGenericsSeries;
 using DataProcessor.source.EngineWrapper.SortingEngine;
-using System.Buffers;
 
 namespace test.TestNonGenericsSeries
 {
@@ -26,7 +25,107 @@ namespace test.TestNonGenericsSeries
                 Assert.True(series.Values.Select(v => Convert.ToInt32(v)).ToList().SequenceEqual(data));
             }
         }
+        [Fact]
+        public void SortValues_ShouldHandleNullIntValues()
+        {
+            // Arrange
+            var values = new List<int?>
+            {
+                50,
+                null,
+                10,
+                30,
+                null,
+                20
+            };
 
+            // Act
+            var series = new Series(values);
+            series = series.SortValues();
+
+            // Assert
+            Assert.Equal(10, Convert.ToInt32(series.Values.ElementAt(0)));
+            Assert.Equal(20, Convert.ToInt32(series.Values.ElementAt(1)));
+            Assert.Equal(30, Convert.ToInt32(series.Values.ElementAt(2)));
+            Assert.Equal(50, Convert.ToInt32(series.Values.ElementAt(3)));
+
+            Assert.Null(series.Values.ElementAt(4));
+            Assert.Null(series.Values.ElementAt(5));
+        }
+        [Fact]
+        public void SortValues_ShouldPlaceNullsFirst()
+        {
+            // Arrange
+            var values = new List<int?>
+            {
+                50,
+                null,
+                10,
+                null,
+                20
+            };
+
+            // Act
+            var series = new Series(values);
+            series = series.SortValues(nullsFirst: true);
+
+            // Assert
+            Assert.Null(series.Values.ElementAt(0));
+            Assert.Null(series.Values.ElementAt(1));
+
+            Assert.Equal(10, Convert.ToInt32(series.Values.ElementAt(2)));
+            Assert.Equal(20, Convert.ToInt32(series.Values.ElementAt(3)));
+            Assert.Equal(50, Convert.ToInt32(series.Values.ElementAt(4)));
+        }
+
+        [Fact]
+        public void SortValues_ShouldSortDescending()
+        {
+            // Arrange
+            var values = new List<int>
+            {
+                10,
+                40,
+                20,
+                30
+            };
+
+            // Act
+            var series = new Series(values);
+            series = series.SortValues(ascending: false);
+
+            // Assert
+            var result =
+                series.Values
+                      .Select(v => Convert.ToInt32(v))
+                      .ToList();
+
+            Assert.True(result.SequenceEqual(
+                new[] { 40, 30, 20, 10 }));
+        }
+
+        [Fact]
+        public void SortValues_ShouldSortStrings()
+        {
+            // Arrange
+            var values = new List<string?>
+            {
+                "pear",
+                "apple",
+                null,
+                "banana"
+            };
+
+            // Act
+            var series = new Series(values);
+            series = series.SortValues();
+
+            // Assert
+            Assert.Equal("apple", series.Values.ElementAt(0));
+            Assert.Equal("banana", series.Values.ElementAt(1));
+            Assert.Equal("pear", series.Values.ElementAt(2));
+            Assert.Null(series.Values.ElementAt(3));
+        }
         [Fact]
         public void TestSortingRangeIndex()
         {
